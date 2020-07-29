@@ -1,3 +1,14 @@
+# Table Of Contents
+- [Mocking Jenkins Dependencies](#mocking-jenkins-dependencies)
+  * [Add plugin dependency to Gradle](#add-plugin-dependency-to-gradle)
+- [Mocking Environment Variables](#mocking-environment-variables)
+  * [Testing environment variables](#testing-environment-variables)
+- [Mock external shared library methods](#mock-external-shared-library-methods)
+  * [Integration Testing](#integration-testing)
+- [Mock errors](#mock-errors)
+- [Mock external shared library methods](#mock-external-shared-library-methods-1)
+  * [Call Graph Example](#call-graph-example)
+- [References](#references)
 
 # Mocking Jenkins Dependencies
 Always leverage the builtin capabilities of the Jenkins-Spock framework for mocking Jenkins plugins. For example, if you come across the following error when unit testing your code:
@@ -71,9 +82,11 @@ The difficulties of mocking functions within the same script under test have bee
 Mocking of methods between both scripts follow the same pattern described for [Mock external shared library methods](#mock-external-shared-library-methods). The only difference with this approach is that the scripts are (for the lack of a better word) name spaced for the respective functional area.
 
 ## Call Graph Example
-![image](https://user-images.githubusercontent.com/3664215/88595450-cd92da00-d017-11ea-8838-d2c2f50b831a.png)
+<img src="https://user-images.githubusercontent.com/3664215/88595450-cd92da00-d017-11ea-8838-d2c2f50b831a.png" width=70% height=70%>
+
 
 **NOTE** The approach outlined above is not recommended as the standard development approach, but as an alternative to writing the script under test if mocking of the internal method calls becomes unwieldy.
+
 
 # References
 - [Jenkins Spock Documentation](https://www.javadoc.io/doc/com.homeaway.devtools.jenkins/jenkins-spock/latest/com/homeaway/devtools/jenkins/testing/JenkinsPipelineSpecification.html)
