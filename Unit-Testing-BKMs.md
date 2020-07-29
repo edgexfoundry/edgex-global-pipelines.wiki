@@ -36,23 +36,46 @@ Within your unit tests, environment variables are set using the `.getBinding().s
 A good example of this practice is the [EdgeXSetupEnvironmentSpec](https://github.com/edgexfoundry/edgex-global-pipelines/blob/master/src/test/groovy/edgeXSetupEnvironmentSpec.groovy)
 
 # Mock external shared library methods
-The `edgex-global-pipelines` Jenkins shared library consists of multiple scripts exposing methods for various functional areas, where each script is named after the particular functional area it serves. The shared library includes a `EdgeX` script that serves as utility library containing methods that are shared amongst other scripts.
+The `edgex-global-pipelines` Jenkins shared library consists of multiple scripts exposing methods for various functional areas, where each script is named after the particular functional area it serves. The shared library includes a `EdgeX` script that serves as utility script containing methods that are shared amongst other scripts. It is common practice for a method in one script call a method in another script, to mock the interaction you use the `explictlyMockPipelineVariable` to mock the script, then `getPipelineMock` method to verify the interaction or stub it if necessary. 
 
+Mock the external script named `script`:
+```
+explictlyMockPipelineVariable('script')
+```
+It is recommended to mock all external scripts called within the script under test in the Test Spec setup.
+
+Get the script mock and stub the call to `method` to return `'value'` for any argument passed in:
+```
+getPipelineMock('script.method').call(_) >> 'value'
+```
 
 ## Integration Testing
-- Implement best practice for **mocking external PSL function calls**
-   - Updated unit tests that mock edgeX PSL function calls to use `explicitlyMockPipelineVariable` method instead of `explicitlyMockPipelineStep`. Even though both can be used to mock function calls, the latter is intended to be used to mock Jenkins Plugins, the former is used to mock variables, which seem to work fine for mocking edgeX PSL functions.
-   - Removed the use of `loadPipelineScriptForTest` to load dependent edgeX PSL scripts. Unless creating integration tests, functions from dependent edgeX PSL should be mocked using `explicitlyMockPipelineVariable` and their behavior set using `getPipelineMock` if needed.
-   - The previous unit tests for `EdgeXReleaseDockerImageSpec` where technically integration tests, thus I moved those tests into a new Test Spec called `EdgeXReleaseDockerImageIntSpec` and created unit tests that were missing in the original Test Spec. There is no issue with creating Integration Test Specs (i.e. when testing code from multiple scripts), however it is recommended that the Spec Test be named as an IntSpec in order to differentiate between unit and integration tests.
+Integration Testing is defined as a type of testing where software modules are integrated logically and tested as a group. The Jenkins-Spock framework provides the ability to load any number of scripts to test within a given Spec Test. There are instances where performing integration tests is more practical, if you wish to do so then we recommend naming the Spec Test with `Int` as to differentiate between unit and integration tests.
 
-- Implement best practice for **throwing and mocking errors**
-   - Updated source code to leverage consistent pattern for exception handling; specifically to leverage `error` instead of `throw new Exception`, per the documentation `error` is best as it prints out a stack trace.
-   - Removed unnecessary code that checks for variable nullabilty after [Elvis operator](https://groovy-lang.org/operators.html#_elvis_operator) is used to assign value to variable upon it being null.
+A good example of this practice is the [EdgeXReleaseDockerImageIntSpec](https://github.com/edgexfoundry/edgex-global-pipelines/blob/master/src/test/groovy/edgeXReleaseDockerImageIntSpec.groovy)
 
-- Implement best practice for **mocking internal PSL function calls**
-   - The difficulties of mocking functions within the same script under test have been described here: https://github.com/ExpediaGroup/jenkins-spock/issues/78  Due to the nature of how edgeX PSL are written (typically comprised of multiple functionally cohesive methods) the workaround provided in the issue is complicated and doesn't scale well in our environment. For these reasons the method outlined below is being suggested.
-   - This pattern was implemented for the `edgeXReleaseGitTag` PSL to serve as an example. The pattern involves separating the PSL into two groovy files. The contents of the two files depend on the layer in which the functions are within the PSL call tree. Functions at odd number layers will be added to the first file, and functions at even number layers will be added to the second file. For simplicity-sake the two files are named after the functional area in question; i.e.:  `edgeXReleaseGitTag.groovy` and `edgeXReleaseGitTagUtil.groovy`. Mocking of functions within the PSL follow the same pattern for external PSL function calls (see above). The only difference with this is that the scripts are (for the lack of a better word) name spaced for the respective functional area.
-   - **NOTE** I am **not** suggesting that all edgeX PSL's be re-written using the technique described above. It is only being brought up as an alternative approach to writing PSL, if the DevOps developers deem it necessary due to difficulties with mocking of dependencies in the respective Test Spec.
+# Mock errors
+Always leverage `error` when wanting to conditionally abort part of the script. Error is a Pipeline Step whose plugin has been added as a dependency thus is already mocked by the framework. With error, you can assert that an error is thrown given a condition. An example of such an assertion:
+```
+1 * getPipelineMock('error').call('[edgeXSwaggerPublish]: No list of API Folders given')
+```
 
+# Mock external shared library methods
+The difficulties of mocking functions within the same script under test have been described in the following issue: [Issue 78](https://github.com/ExpediaGroup/jenkins-spock/issues/78). Due to the nature of how the scripts that comprise the `edgex-global-pipelines` shared library are written; where a deliberate intent is made to develop small, functionally cohesive methods that contribute to a single well-defined task. This development intent results in having scripts with multi-layered call graphs, where methods may call multiple methods from within the same script. We find that the workaround provided in the issue is complicated and doesn't scale well in our environment. For these reasons the method outlined below is being suggested.
+
+1. For the script under test, document its call graph. A call graph is a control flow graph, which represents calling relationships between methods in a script or program. Each node represents a method and each edge (f, g) indicates that method f calls method g. An example [EdgeXReleaseGitTag call graph](#call-graph-example) is depicted below.
+2. Create a second script with the same name as the original script with the word Util added to the end, for example `EdgeXReleaseGitTagUtil.groovy`.
+3. Analyze the call graph, methods that reside in odd numbered layers should continue to reside in the first script, methods at even numbered layers should be moved from the first script into the second script.
+4. Create a Spec Test for both scripts.
+
+Mocking of methods between both scripts follow the same pattern described for [Mock external shared library methods](#mock-external-shared-library-methods). The only difference with this approach is that the scripts are (for the lack of a better word) name spaced for the respective functional area.
+
+## Call Graph Example
 ![image](https://user-images.githubusercontent.com/3664215/88595450-cd92da00-d017-11ea-8838-d2c2f50b831a.png)
 
+**NOTE** The approach outlined above is not recommended as the standard development approach, but as an alternative to writing the script under test if mocking of the internal method calls becomes unwieldy.
+
+# References
+- [Jenkins Spock Documentation](https://www.javadoc.io/doc/com.homeaway.devtools.jenkins/jenkins-spock/latest/com/homeaway/devtools/jenkins/testing/JenkinsPipelineSpecification.html)
+- [Spock Framework Reference](http://spockframework.org/spock/docs/1.3/all_in_one.html)
+- [Jenkins Shared Libraries](https://www.jenkins.io/doc/book/pipeline/shared-libraries/)
