@@ -85,7 +85,7 @@ Mocking of methods between both scripts follow the same pattern described for [M
 <img src="https://user-images.githubusercontent.com/3664215/88595450-cd92da00-d017-11ea-8838-d2c2f50b831a.png" width=70% height=70%>
 
 
-**NOTE** The approach outlined above is not recommended as the standard development approach, but as an alternative to writing the script under test if mocking of the internal method calls becomes unwieldy.
+**NOTE** The approach outlined above is not recommended as the standard development approach, but as an alternative to re-writing the script under test if mocking of the internal method calls becomes unwieldy.
 
 
 # References
